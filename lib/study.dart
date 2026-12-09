@@ -127,7 +127,7 @@ class _Lei extends State<RecallBoxes> {
 
   void answer(bool ok) {
     final card = cards[queue.removeAt(0)];
-    card['box'] = ok ? min(5, card['box'] + 1) : 1;
+    card['box'] = ok ? min<int>(5, (card['box'] as int) + 1) : 1;
     card['due'] = today + (ok ? gaps[card['box'] - 1] : 0);
     save();
     if (ok) Store.i.tool('boxes', 6);
