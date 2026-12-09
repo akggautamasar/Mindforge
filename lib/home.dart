@@ -5,6 +5,7 @@ import 'games.dart';
 import 'games2.dart';
 import 'games3.dart';
 import 'study.dart';
+import 'seniors.dart';
 
 class GameInfo {
   final String id, name, tag;
@@ -20,10 +21,12 @@ final catalog = <GameInfo>[
   GameInfo('digit', 'Digit Echo', 'Hold and replay number strings', Domain.memory, Icons.pin_outlined, 10, () => const DigitEcho()),
   GameInfo('glow', 'Glow Grid', 'Replay the lighting sequence', Domain.memory, Icons.apps_rounded, 10, () => const GlowGrid()),
   GameInfo('vanish', 'Vanish', 'Spot what disappeared', Domain.memory, Icons.visibility_off_outlined, 8, () => const Vanish()),
+  GameInfo('intent', 'Bell & Errand', 'Hold an intention through distraction', Domain.memory, Icons.notifications_active_outlined, 90, () => const IntentHold()),
   GameInfo('track', 'Back Track', 'Two-back letter matching', Domain.focus, Icons.repeat_rounded, 40, () => const BackTrack()),
   GameInfo('ink', 'Ink Clash', 'Name the ink, ignore the word', Domain.focus, Icons.palette_outlined, 25, () => const InkClash()),
   GameInfo('spark', 'Spark Reflex', 'Tap the instant it turns green', Domain.speed, Icons.bolt_rounded, 700, () => const SparkReflex()),
   GameInfo('odd', 'Odd Tile', 'Find the different shade', Domain.speed, Icons.blur_on_rounded, 15, () => const OddTile()),
+  GameInfo('dual', 'Split Focus', 'Center + outer UFOV speed drill', Domain.speed, Icons.center_focus_strong_rounded, 96, () => const DualSpot()),
   GameInfo('rule', 'Rule Shift', 'Switch rules on the fly', Domain.agility, Icons.swap_horiz_rounded, 25, () => const RuleShift()),
   GameInfo('blitz', 'Blitz Sums', 'Fast mental arithmetic', Domain.numbers, Icons.calculate_outlined, 25, () => const BlitzSums()),
 ];
@@ -31,6 +34,7 @@ final catalog = <GameInfo>[
 final tools = <GameInfo>[
   GameInfo('boxes', 'Recall Boxes', 'Spaced-repetition flashcards', Domain.memory, Icons.style_outlined, 1, () => const RecallBoxes()),
   GameInfo('dump', 'Brain Dump', 'Write what you remember, then check', Domain.focus, Icons.edit_note_rounded, 1, () => const BrainDump()),
+  GameInfo('ifthen', 'If-Then Anchor', 'Spoken cue-action habit builder', Domain.memory, Icons.link_rounded, 1, () => const IfThenCoach()),
 ];
 
 double domainValue(Domain d) {

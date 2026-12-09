@@ -17,7 +17,7 @@ const domainColor = {
   Domain.agility: Color(0xFFEC4899), Domain.numbers: Color(0xFF22C55E),
 };
 
-/// Local progress store: best scores, plays, XP, streak, daily completions.
+/// Local progress store: best scores, plays, XP, streak, daily completions, comfort settings.
 class Store extends ChangeNotifier {
   static final i = Store._();
   Store._();
@@ -25,6 +25,7 @@ class Store extends ChangeNotifier {
   final best = <String, int>{}, plays = <String, int>{};
   final doneToday = <String>{};
   int xp = 0, streak = 0, lastDay = 0, doneDay = 0;
+  bool largeText = false;
 
   int get today => DateTime.now().millisecondsSinceEpoch ~/ 86400000;
   int get level => xp ~/ 120 + 1;
@@ -34,13 +35,14 @@ class Store extends ChangeNotifier {
     final s = (await SharedPreferences.getInstance()).getString('mindforge');
     if (s != null) {
       final m = jsonDecode(s);
-      best.addAll(Map<String, int>.from(m['best']));
-      plays.addAll(Map<String, int>.from(m['plays']));
-      doneToday.addAll(List<String>.from(m['done']));
-      xp = m['xp'];
-      streak = m['streak'];
-      lastDay = m['last'];
-      doneDay = m['dd'];
+      best.addAll(Map<String, int>.from(m['best'] ?? {}));
+      plays.addAll(Map<String, int>.from(m['plays'] ?? {}));
+      doneToday.addAll(List<String>.from(m['done'] ?? []));
+      xp = m['xp'] ?? 0;
+      streak = m['streak'] ?? 0;
+      lastDay = m['last'] ?? 0;
+      doneDay = m['dd'] ?? 0;
+      largeText = m['large'] == true;
     }
     if (doneDay != today) {
       doneToday.clear();
@@ -77,10 +79,39 @@ class Store extends ChangeNotifier {
     _save();
   }
 
+  void toggleRoutine(String id, int pts) {
+    final t = today;
+    if (doneDay != t) {
+      doneToday.clear();
+      doneDay = t;
+    }
+    if (doneToday.contains(id)) {
+      doneToday.remove(id);
+    } else {
+      _touch(id);
+      xp += pts;
+    }
+    _save();
+  }
+
+  void toggleLargeText() {
+    largeText = !largeText;
+    _save();
+  }
+
   void _save() {
     notifyListeners();
     SharedPreferences.getInstance().then((p) => p.setString(
         'mindforge',
-        jsonEncode({'best': best, 'plays': plays, 'done': doneToday.toList(), 'xp': xp, 'streak': streak, 'last': lastDay, 'dd': doneDay})));
+        jsonEncode({
+          'best': best,
+          'plays': plays,
+          'done': doneToday.toList(),
+          'xp': xp,
+          'streak': streak,
+          'last': lastDay,
+          'dd': doneDay,
+          'large': largeText,
+        })));
   }
 }
