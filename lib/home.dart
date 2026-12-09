@@ -17,18 +17,18 @@ class GameInfo {
 }
 
 final catalog = <GameInfo>[
-  GameInfo('twin', 'Twin Flip', 'Match the hidden pairs', Domain.memory, Icons.grid_view_rounded, 80, () => const TwinFlip()),
-  GameInfo('digit', 'Digit Echo', 'Hold and replay number strings', Domain.memory, Icons.pin_outlined, 10, () => const DigitEcho()),
-  GameInfo('glow', 'Glow Grid', 'Replay the lighting sequence', Domain.memory, Icons.apps_rounded, 10, () => const GlowGrid()),
-  GameInfo('vanish', 'Vanish', 'Spot what disappeared', Domain.memory, Icons.visibility_off_outlined, 8, () => const Vanish()),
+  GameInfo('twin', 'Twin Flip', 'Match the hidden pairs', Domain.memory, Icons.grid_view_rounded, 200, () => const TwinFlip()),
+  GameInfo('digit', 'Digit Echo', 'Hold and replay number strings', Domain.memory, Icons.pin_outlined, 240, () => const DigitEcho()),
+  GameInfo('glow', 'Glow Grid', 'Replay the lighting sequence', Domain.memory, Icons.apps_rounded, 260, () => const GlowGrid()),
+  GameInfo('vanish', 'Vanish', 'Memorise & recall objects', Domain.memory, Icons.visibility_off_outlined, 260, () => const Vanish()),
   GameInfo('intent', 'Bell & Errand', 'Hold an intention through distraction', Domain.memory, Icons.notifications_active_outlined, 90, () => const IntentHold()),
-  GameInfo('track', 'Back Track', 'Two-back letter matching', Domain.focus, Icons.repeat_rounded, 40, () => const BackTrack()),
-  GameInfo('ink', 'Ink Clash', 'Name the ink, ignore the word', Domain.focus, Icons.palette_outlined, 25, () => const InkClash()),
-  GameInfo('spark', 'Spark Reflex', 'Tap the instant it turns green', Domain.speed, Icons.bolt_rounded, 700, () => const SparkReflex()),
-  GameInfo('odd', 'Odd Tile', 'Find the different shade', Domain.speed, Icons.blur_on_rounded, 15, () => const OddTile()),
+  GameInfo('track', 'Back Track', 'Two-back letter matching', Domain.focus, Icons.repeat_rounded, 220, () => const BackTrack()),
+  GameInfo('ink', 'Ink Clash', 'Name the ink, ignore the word', Domain.focus, Icons.palette_outlined, 320, () => const InkClash()),
+  GameInfo('spark', 'Spark Reflex', '5-round reaction & consistency', Domain.speed, Icons.bolt_rounded, 480, () => const SparkReflex()),
+  GameInfo('odd', 'Odd Tile', 'Find the different shade', Domain.speed, Icons.blur_on_rounded, 320, () => const OddTile()),
   GameInfo('dual', 'Split Focus', 'Center + outer UFOV speed drill', Domain.speed, Icons.center_focus_strong_rounded, 96, () => const DualSpot()),
-  GameInfo('rule', 'Rule Shift', 'Switch rules on the fly', Domain.agility, Icons.swap_horiz_rounded, 25, () => const RuleShift()),
-  GameInfo('blitz', 'Blitz Sums', 'Fast mental arithmetic', Domain.numbers, Icons.calculate_outlined, 25, () => const BlitzSums()),
+  GameInfo('rule', 'Rule Shift', 'Switch rules on the fly', Domain.agility, Icons.swap_horiz_rounded, 320, () => const RuleShift()),
+  GameInfo('blitz', 'Blitz Sums', 'Fast mental arithmetic', Domain.numbers, Icons.calculate_outlined, 320, () => const BlitzSums()),
 ];
 
 final tools = <GameInfo>[
@@ -45,21 +45,39 @@ double domainValue(Domain d) {
 
 void open(BuildContext c, GameInfo g) => Navigator.push(c, MaterialPageRoute(builder: (_) => g.build()));
 
-Widget gameTile(BuildContext c, GameInfo g, {bool done = false}) => Card(
-      color: Pal.card,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        leading: CircleAvatar(backgroundColor: domainColor[g.dom], child: Icon(g.icon, color: Colors.white)),
-        title: Text(g.name),
-        subtitle: Text(g.tag),
-        trailing: done ? const Icon(Icons.check_circle, color: Pal.accent) : const Icon(Icons.play_arrow_rounded),
-        onTap: () => open(c, g),
-      ),
-    );
+Widget gameTile(BuildContext c, GameInfo g, {bool done = false}) {
+  final grd = Store.i.bestGrade[g.id];
+  return Card(
+    color: Pal.card,
+    margin: const EdgeInsets.only(bottom: 10),
+    child: ListTile(
+      leading: CircleAvatar(backgroundColor: domainColor[g.dom], child: Icon(g.icon, color: Colors.white)),
+      title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(g.tag),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (grd != null)
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: gradeColor(grd).withOpacity(.2),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: gradeColor(grd)),
+            ),
+            child: Text(grd, style: TextStyle(color: gradeColor(grd), fontWeight: FontWeight.bold, fontSize: 12)),
+          ),
+        done ? const Icon(Icons.check_circle, color: Pal.accent) : const Icon(Icons.play_arrow_rounded),
+      ]),
+      onTap: () => open(c, g),
+    ),
+  );
+}
 
 Widget gameCard(BuildContext c, GameInfo g) {
   final col = domainColor[g.dom]!;
   final b = Store.i.best[g.id];
+  final grd = Store.i.bestGrade[g.id];
+  final acc = Store.i.bestAcc[g.id];
   return InkWell(
     borderRadius: BorderRadius.circular(18),
     onTap: () => open(c, g),
@@ -67,13 +85,29 @@ Widget gameCard(BuildContext c, GameInfo g) {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(colors: [col, col.withOpacity(.45)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: LinearGradient(colors: [col, col.withOpacity(.42)], begin: Alignment.topLeft, end: Alignment.bottomRight),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(g.icon, size: 30, color: Colors.white),
+        Row(children: [
+          Icon(g.icon, size: 28, color: Colors.white),
+          const Spacer(),
+          if (grd != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(10)),
+              child: Text(grd, style: TextStyle(color: gradeColor(grd), fontWeight: FontWeight.w900, fontSize: 12)),
+            ),
+        ]),
         const Spacer(),
         Text(g.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
-        Text(b == null ? domainName[g.dom]! : 'Best $b', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        Text(
+          b == null
+              ? domainName[g.dom]!
+              : acc == null
+                  ? 'Best $b'
+                  : 'Best $b · $acc% acc',
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
       ]),
     ),
   );
@@ -101,7 +135,16 @@ class TodayPage extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Level ${s.level}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          Row(children: [
+            Text('Level ${s.level}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Spacer(),
+            if (s.streak >= 3)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: Pal.gold.withOpacity(.2), borderRadius: BorderRadius.circular(10)),
+                child: const Text('+20% XP Streak', style: TextStyle(color: Pal.gold, fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+          ]),
           const SizedBox(height: 8),
           LinearProgressIndicator(value: s.levelProgress, minHeight: 8, borderRadius: BorderRadius.circular(8)),
           const SizedBox(height: 6),
@@ -154,34 +197,121 @@ class TrainPage extends StatelessWidget {
 class ProgressPage extends StatelessWidget {
   ProgressPage({super.key});
   @override
-  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Progress', style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-        SizedBox(
-          height: 300,
-          child: CustomPaint(
-            painter: RadarPainter([for (final d in Domain.values) domainName[d]!], [for (final d in Domain.values) domainValue(d)]),
-            size: Size.infinite,
-          ),
+  Widget build(BuildContext c) {
+    final s = Store.i;
+    final totalPlays = s.plays.values.fold<int>(0, (a, b) => a + b);
+    final accVals = s.bestAcc.values.toList();
+    final avgBestAcc = accVals.isEmpty ? 0 : (accVals.reduce((a, b) => a + b) / accVals.length).round();
+    final aOrAbove = s.bestGrade.values.where((g) => gradeRank(g) >= 4).length;
+
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Text('Progress', style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 10),
+      Row(children: [
+        _miniStat('Total Runs', '$totalPlays', Pal.accent),
+        const SizedBox(width: 8),
+        _miniStat('Avg Best Acc', accVals.isEmpty ? '-' : '$avgBestAcc%', Pal.good),
+        const SizedBox(width: 8),
+        _miniStat('A / S Grades', '$aOrAbove', Pal.gold),
+      ]),
+      SizedBox(
+        height: 270,
+        child: CustomPaint(
+          painter: RadarPainter([for (final d in Domain.values) domainName[d]!], [for (final d in Domain.values) domainValue(d)]),
+          size: Size.infinite,
         ),
-        for (final g in catalog)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Text(g.name),
-                const Spacer(),
-                Text('Best ${Store.i.best[g.id] ?? '-'} · ${Store.i.plays[g.id] ?? 0} plays', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-              ]),
-              const SizedBox(height: 4),
-              LinearProgressIndicator(
-                value: min(1.0, (Store.i.best[g.id] ?? 0) / g.target),
-                color: domainColor[g.dom],
-                minHeight: 6,
+      ),
+      Text('Game Breakdown', style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      for (final g in catalog) _gameStatRow(g),
+      if (s.history.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text('Recent Sessions', style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        for (final h in s.history.take(10))
+          Card(
+            color: Pal.card,
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              dense: true,
+              leading: CircleAvatar(
+                radius: 18,
+                backgroundColor: gradeColor('${h['grade']}').withOpacity(.2),
+                child: Text('${h['grade']}',
+                    style: TextStyle(color: gradeColor('${h['grade']}'), fontWeight: FontWeight.bold, fontSize: 13)),
+              ),
+              title: Text('${h['title']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('Score ${h['score']} · ${h['acc']}% accuracy'),
+              trailing: Text('+${h['xp']} XP', style: const TextStyle(color: Pal.accent, fontWeight: FontWeight.bold)),
+            ),
+          ),
+      ],
+    ]);
+  }
+
+  Widget _miniStat(String label, String val, Color col) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            color: Pal.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white10),
+          ),
+          child: Column(children: [
+            Text(val, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: col)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+          ]),
+        ),
+      );
+
+  Widget _gameStatRow(GameInfo g) {
+    final s = Store.i;
+    final best = s.best[g.id];
+    final plays = s.plays[g.id] ?? 0;
+    final avg = s.avgScore(g.id);
+    final acc = s.bestAcc[g.id];
+    final grd = s.bestGrade[g.id];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (grd != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: gradeColor(grd).withOpacity(.18),
                 borderRadius: BorderRadius.circular(6),
               ),
-            ]),
+              child: Text(grd, style: TextStyle(color: gradeColor(grd), fontWeight: FontWeight.bold, fontSize: 11)),
+            ),
+          ],
+          const Spacer(),
+          Text(
+            best == null
+                ? 'Not played yet'
+                : 'Best $best · Avg $avg${acc != null ? " · $acc% acc" : ""} · ${plays}×',
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
           ),
-      ]);
+        ]),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: min(1.0, (best ?? 0) / g.target),
+            color: domainColor[g.dom],
+            backgroundColor: Colors.white10,
+            minHeight: 6,
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 class RadarPainter extends CustomPainter {

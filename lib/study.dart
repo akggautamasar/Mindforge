@@ -1,93 +1,276 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core.dart';
+import 'game_ui.dart';
 
-// ---------- Kim's Game ----------
+// =============================================================================
+// 10. VANISH (Kim's Game) — Visual Object Recall with 3 Lives, Countdown & Combos
+// =============================================================================
 class Vanish extends StatefulWidget {
   const Vanish({super.key});
   @override
-  State<Vanish> createState() => _Kim();
+  State<Vanish> createState() => _VanishState();
 }
 
-class _Kim extends State<Vanish> {
-  static const pool = ['🍎', '🚀', '🐱', '⚽', '🎸', '🌵', '🍕', '💎', '🔑', '📖', '🎩', '🕰️', '🍄', '🧲', '🪁', '🦉', '🧸', '☂️', '🔔', '🍋', '🎲', '🪙', '🧭', '🦊'];
-  int level = 1;
+class _VanishState extends State<Vanish> {
+  static const pool = [
+    '🍎', '🚀', '🐱', '⚽', '🎸', '🌵', '🍕', '💎', '🔑', '📖', '🎩', '🕰️',
+    '🍄', '🧲', '🪁', '🦉', '🧸', '☂️', '🔔', '🍋', '🎲', '🪙', '🧭', '🦊'
+  ];
+  int level = 1, maxObjs = 4, lives = 3;
+  int streak = 0, bestStreak = 0, totalHit = 0, totalWrong = 0;
+  int baseScore = 0, speedBonus = 0, streakBonus = 0;
   List<String> items = [], options = [];
   Set<String> picked = {};
-  String phase = 'show', msg = '';
+  String phase = 'show', fb = '';
+  Color fbCol = Pal.gold;
+  double showProgress = 1.0;
+  DateTime? sessionStart, pickStart;
+  Timer? tm;
+  RunResult? result;
 
   @override
   void initState() {
     super.initState();
-    start();
+    _resetSession();
   }
 
-  void start() {
+  @override
+  void dispose() {
+    tm?.cancel();
+    super.dispose();
+  }
+
+  void _resetSession() {
+    tm?.cancel();
+    level = 1;
+    maxObjs = 4;
+    lives = 3;
+    streak = 0;
+    bestStreak = 0;
+    totalHit = 0;
+    totalWrong = 0;
+    baseScore = 0;
+    speedBonus = 0;
+    streakBonus = 0;
+    result = null;
+    sessionStart = DateTime.now();
+    _startRound();
+  }
+
+  void _startRound() {
+    tm?.cancel();
     final p = [...pool]..shuffle();
-    final n = 3 + level;
+    final n = min(10, 3 + level);
     items = p.take(n).toList();
     options = [...items, ...p.skip(n).take(n)]..shuffle();
     picked = {};
     phase = 'show';
-    msg = '';
-    Future.delayed(Duration(milliseconds: 3000 + n * 900), () {
-      if (mounted && phase == 'show') setState(() => phase = 'pick');
-    });
-  }
+    showProgress = 1.0;
+    fb = 'Memorise all $n objects';
+    fbCol = Pal.gold;
 
-  void check() {
-    final hit = picked.intersection(items.toSet()).length;
-    final wrong = picked.length - hit;
-    final missed = items.length - hit;
-    final perfect = wrong == 0 && missed == 0;
-    setState(() {
-      phase = 'result';
-      msg = perfect ? 'Perfect! Level up.' : '$hit right, $wrong wrong, $missed missed.\nAnswer: ${items.join(' ')}';
-      if (perfect) {
-        level++;
-        Store.i.record('vanish', level);
+    final totalMs = 2600 + n * 750;
+    const stepMs = 50;
+    var el = 0;
+    tm = Timer.periodic(const Duration(milliseconds: stepMs), (_) {
+      if (!mounted) return;
+      el += stepMs;
+      if (el >= totalMs) {
+        _goPick();
+      } else {
+        setState(() => showProgress = 1 - el / totalMs);
       }
     });
   }
 
-  @override
-  Widget build(BuildContext c) {
-    Widget body;
-    if (phase == 'show') {
-      body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Text('Memorise these objects'),
-        const SizedBox(height: 16),
-        Wrap(spacing: 14, runSpacing: 14, alignment: WrapAlignment.center, children: [
-          for (final e in items) Text(e, style: const TextStyle(fontSize: 48)),
-        ]),
-      ]);
-    } else if (phase == 'pick') {
-      body = Column(children: [
-        const Text('Which ones did you see?'),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-          for (final e in options)
-            FilterChip(
-              label: Text(e, style: const TextStyle(fontSize: 30)),
-              selected: picked.contains(e),
-              onSelected: (v) => setState(() => v ? picked.add(e) : picked.remove(e)),
-            ),
-        ]),
-        const Spacer(),
-        FilledButton(onPressed: check, child: const Text('Check')),
-      ]);
+  void _goPick() {
+    tm?.cancel();
+    pickStart = DateTime.now();
+    setState(() {
+      phase = 'pick';
+      showProgress = 0;
+      fb = 'Select the ${items.length} objects you saw';
+      fbCol = Pal.accent;
+    });
+  }
+
+  void _check() {
+    final targetSet = items.toSet();
+    final hit = picked.intersection(targetSet).length;
+    final wrongPick = picked.length - hit;
+    final missed = items.length - hit;
+    final perfect = wrongPick == 0 && missed == 0;
+
+    totalHit += hit;
+    totalWrong += wrongPick + missed;
+
+    if (perfect) {
+      tapGood();
+      streak++;
+      if (streak > bestStreak) bestStreak = streak;
+      if (items.length > maxObjs) maxObjs = items.length;
+      final pts = items.length * 12;
+      final sBonus = streak >= 2 ? streak * 8 : 0;
+      final ms = pickStart == null ? 8000 : DateTime.now().difference(pickStart!).inMilliseconds;
+      final fast = max(0, (items.length * 1400 - ms) ~/ 220);
+      baseScore += pts;
+      streakBonus += sBonus;
+      speedBonus += fast;
+      fb = 'Perfect $hit/${items.length}! +${pts + sBonus + fast}';
+      fbCol = Pal.good;
+      level++;
     } else {
-      body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20)),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: () => setState(start), child: const Text('Next round')),
-      ]);
+      tapBad();
+      streak = 0;
+      lives--;
+      baseScore += max(0, hit * 5 - wrongPick * 3);
+      fb = '$hit right · $wrongPick wrong · $missed missed';
+      fbCol = Pal.bad;
+      level = max(1, level - 1);
     }
-    return Scaffold(
-      appBar: AppBar(title: Text('Vanish · Lv $level')),
-      body: Padding(padding: const EdgeInsets.all(20), child: body),
+
+    setState(() => phase = 'review');
+  }
+
+  void _nextOrFinish() {
+    if (lives <= 0) {
+      tapWin();
+      final dur = max(1, DateTime.now().difference(sessionStart ?? DateTime.now()).inSeconds);
+      final tot = totalHit + totalWrong;
+      final acc = tot == 0 ? 0 : (totalHit * 100 / tot).round();
+      result = Store.i.recordRun(
+        id: 'vanish',
+        title: 'Vanish',
+        target: 260,
+        baseScore: baseScore,
+        speedBonus: speedBonus,
+        streakBonus: streakBonus,
+        accuracyPct: acc,
+        bestStreak: bestStreak,
+        correct: totalHit,
+        wrong: totalWrong,
+        durationSec: dur,
+        extraLabel: 'Peak Set',
+        extraValue: '$maxObjs items',
+      );
+      setState(() {});
+    } else {
+      setState(_startRound);
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) => Scaffold(
+        appBar: AppBar(title: Text('Vanish · Lv $level')),
+        body: result != null
+            ? GameResultView(result: result!, onReplay: () => setState(_resetSession))
+            : Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  GameHud(
+                    score: baseScore + speedBonus + streakBonus,
+                    streak: streak,
+                    lives: lives,
+                    progress: phase == 'show' ? showProgress : picked.length / max(1, items.length),
+                    badgeText: '${items.length} items',
+                  ),
+                  const SizedBox(height: 10),
+                  FeedbackPill(text: fb, color: fbCol),
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: phase == 'show'
+                        ? Center(
+                            child: Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.center, children: [
+                              for (final e in items)
+                                Container(
+                                  width: 74,
+                                  height: 74,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: Pal.cardHi,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Pal.accent.withOpacity(.45)),
+                                  ),
+                                  child: Text(e, style: const TextStyle(fontSize: 40)),
+                                ),
+                            ]),
+                          )
+                        : SingleChildScrollView(
+                            child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+                              for (final e in options) _optionTile(e),
+                            ]),
+                          ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (phase == 'show')
+                    SizedBox(
+                      height: 52,
+                      child: OutlinedButton(onPressed: _goPick, child: const Text('I\'m ready — Hide now')),
+                    )
+                  else if (phase == 'pick')
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: picked.isEmpty ? null : _check,
+                        child: Text('Check (${picked.length}/${items.length} selected)'),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: _nextOrFinish,
+                        child: Text(lives <= 0 ? 'See Full Score Breakdown' : 'Next Round'),
+                      ),
+                    ),
+                ]),
+              ),
+      );
+
+  Widget _optionTile(String e) {
+    final isSel = picked.contains(e);
+    final isTarget = items.contains(e);
+    Color bg = Pal.card;
+    Color border = Colors.white12;
+    if (phase == 'pick' && isSel) {
+      bg = Pal.accent.withOpacity(.24);
+      border = Pal.accent;
+    } else if (phase == 'review') {
+      if (isSel && isTarget) {
+        bg = Pal.good.withOpacity(.26);
+        border = Pal.good;
+      } else if (isSel && !isTarget) {
+        bg = Pal.bad.withOpacity(.26);
+        border = Pal.bad;
+      } else if (!isSel && isTarget) {
+        bg = Pal.gold.withOpacity(.22);
+        border = Pal.gold;
+      }
+    }
+
+    return GestureDetector(
+      onTap: phase == 'pick'
+          ? () {
+              tapGood();
+              setState(() => isSel ? picked.remove(e) : picked.add(e));
+            }
+          : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 68,
+        height: 68,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: border, width: (isSel || (phase == 'review' && isTarget)) ? 2 : 1),
+        ),
+        child: Text(e, style: const TextStyle(fontSize: 34)),
+      ),
     );
   }
 }
