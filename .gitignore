@@ -4,3 +4,8 @@ node_modules/
 .env.local
 .venv/
 __pycache__/
+build/
+.dart_tool/
+android/
+.flutter-plugins*
+.packages
